@@ -24,9 +24,20 @@ jobs:
           set -e
           ID="${BRANCH#upload-}"
           U="up/uploads/$ID"
-          cat $(ls "$U"/apk.part* | sort) > app.apk
+          cat $(ls "$U"/apk.part* | sort) > app.bin
           AAPT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt2
-          "$AAPT" dump badging app.apk > badging.txt
+          # Plain APK has AndroidManifest.xml at the top level; an XAPK is a zip of APKs (+ OBB data).
+          if unzip -l app.bin | grep -qE " AndroidManifest.xml$"; then
+            FORMAT=apk; BASE=app.bin
+          else
+            FORMAT=xapk; mkdir -p x
+            B=$(unzip -p app.bin manifest.json 2>/dev/null | jq -r ".split_apks[]? | select(.id==\"base\") | .file" 2>/dev/null || true)
+            # no manifest.json: use the biggest .apk inside
+            [ -z "$B" ] && B=$(unzip -Z1 app.bin | grep -i '\.apk$' | while read -r f; do echo "$(unzip -Z -l app.bin "$f" | awk 'NR==1{print $4}') $f"; done | sort -n | tail -1 | cut -d' ' -f2-)
+            [ -n "$B" ] || { echo "No APK found inside the XAPK"; exit 1; }
+            unzip -p app.bin "$B" > x/base.apk; BASE=x/base.apk
+          fi
+          "$AAPT" dump badging "$BASE" > badging.txt
           PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" badging.txt)
           VC=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" badging.txt | head -1)
           VN=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" badging.txt | head -1)
@@ -34,16 +45,18 @@ jobs:
           [ -n "$PKG" ] || { echo "Not a valid APK"; exit 1; }
           SLUG=$(echo "$PKG" | tr '.' '-')
           TAG="$SLUG-v$VN-$VC"
-          FILE="$(echo "${LABEL:-$SLUG}" | tr -cd '[:alnum:]').apk"
-          [ "$FILE" = ".apk" ] && FILE="$SLUG.apk"
-          mv app.apk "$FILE"
+          FILE="$(echo "${LABEL:-$SLUG}" | tr -cd '[:alnum:]').$FORMAT"
+          [ "$FILE" = ".$FORMAT" ] && FILE="$SLUG.$FORMAT"
+          mv app.bin "$FILE"
+          [ "$FORMAT" = apk ] && BASE="$FILE"
           mkdir -p "staged/icons"
           # icon: uploaded one, else the biggest PNG icon inside the APK
           ICON=""
           if [ -f "$U/icon" ]; then cp "$U/icon" "staged/icons/$SLUG.png"; ICON="icons/$SLUG.png";
           else
             P=$(grep -o "application-icon-[0-9]*:'[^']*'" badging.txt | sort -t- -k3 -n | tail -1 | sed "s/.*:'\(.*\)'/\1/")
-            if [ -n "$P" ] && [ "${P##*.}" = "png" ]; then unzip -p "$FILE" "$P" > "staged/icons/$SLUG.png" && ICON="icons/$SLUG.png"; fi
+            if [ -n "$P" ] && [ "${P##*.}" = "png" ]; then unzip -p "$BASE" "$P" > "staged/icons/$SLUG.png" && ICON="icons/$SLUG.png";
+            elif [ "$FORMAT" = xapk ] && unzip -l "$FILE" | grep -q " icon.png$"; then unzip -p "$FILE" icon.png > "staged/icons/$SLUG.png" && ICON="icons/$SLUG.png"; fi
           fi
           BANNER=""
           if [ -f "$U/banner" ]; then cp "$U/banner" "staged/icons/$SLUG-banner.png"; BANNER="icons/$SLUG-banner.png"; fi
@@ -55,7 +68,7 @@ jobs:
           echo "pkg=$PKG" >> $GITHUB_OUTPUT; echo "tag=$TAG" >> $GITHUB_OUTPUT; echo "file=$FILE" >> $GITHUB_OUTPUT
           echo "vn=$VN" >> $GITHUB_OUTPUT
           RAW="https://raw.githubusercontent.com/${{ github.repository }}/main"
-          jq -n --slurpfile m "$U/meta.json" --arg pkg "$PKG" --argjson vc "$VC" --arg vn "$VN" --arg label "$LABEL" \
+          jq -n --slurpfile m "$U/meta.json" --arg pkg "$PKG" --argjson vc "$VC" --arg vn "$VN" --arg format "$FORMAT" --arg label "$LABEL" \
             --arg icon "${ICON:+$RAW/$ICON}" --arg banner "${BANNER:+$RAW/$BANNER}" --argjson shots "$SHOTS" \
             --arg apk "https://github.com/${{ github.repository }}/releases/download/$TAG/$FILE" '
             $m[0] as $m |
@@ -63,7 +76,7 @@ jobs:
               package: $pkg, developer: ($m.developer // ""), tagline: ($m.tagline // ""),
               description: ($m.description // ""), device: ($m.device // "vr"), category: ($m.category // "game"),
               featured: ($m.featured // false), version_code: $vc, version_name: $vn,
-              apk_url: $apk }
+              apk_url: $apk, format: $format }
             + (if $icon != "" then {icon_url: $icon} else {} end)
             + (if $banner != "" then {banner_url: $banner} else {} end)
             + (if ($shots|length) > 0 then {screenshots: $shots} else {} end)' > entry.json

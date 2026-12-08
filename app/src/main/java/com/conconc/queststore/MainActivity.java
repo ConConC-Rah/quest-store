@@ -378,19 +378,17 @@ public class MainActivity extends Activity {
                 int id = pi.createSession(p);
                 try (PackageInstaller.Session s = pi.openSession(id)) {
                     HttpURLConnection c = open(url);
-                    long total = c.getContentLengthLong(), done = 0;
-                    try (InputStream in = c.getInputStream();
-                         OutputStream out = s.openWrite("app.apk", 0, total > 0 ? total : -1)) {
-                        byte[] buf = new byte[1 << 16]; int r, last = -1;
-                        while ((r = in.read(buf)) > 0) {
-                            out.write(buf, 0, r); done += r;
-                            if (total > 0) {
-                                int pct = (int) (done * 100 / total);
-                                if (pct != last) { last = pct; final String t = pct + "%"; ui.post(() -> setProgress(pkg, t)); }
-                            }
+                    long total = c.getContentLengthLong();
+                    CountingStream in = new CountingStream(c.getInputStream(), total, pkg);
+                    if (url.toLowerCase(Locale.US).endsWith(".xapk")) {
+                        installXapk(s, pkg, in);
+                    } else {
+                        try (OutputStream out = s.openWrite("app.apk", 0, total > 0 ? total : -1)) {
+                            copy(in, out);
+                            s.fsync(out);
                         }
-                        s.fsync(out);
                     }
+                    in.close();
                     ui.post(() -> setProgress(pkg, "Installing..."));
                     Intent cb = new Intent(this, InstallReceiver.class).putExtra("pkg", pkg);
                     PendingIntent pend = PendingIntent.getBroadcast(this, id, cb,
@@ -406,6 +404,60 @@ public class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    // ---------- XAPK ----------
+
+    // An XAPK is a zip: one or more .apk files (base + splits) and optional OBB data under Android/obb/.
+    // Stream it once: every .apk goes into the same install session, OBB files go to /sdcard/Android/obb/.
+    void installXapk(PackageInstaller.Session s, String pkg, InputStream raw) throws IOException {
+        int apks = 0;
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new BufferedInputStream(raw, 1 << 16))) {
+            java.util.zip.ZipEntry e;
+            while ((e = zip.getNextEntry()) != null) {
+                String name = e.getName();
+                if (e.isDirectory() || name.contains("..")) continue;
+                String lower = name.toLowerCase(Locale.US);
+                if (lower.endsWith(".apk")) {
+                    String part = "part" + (apks++) + ".apk";
+                    try (OutputStream out = s.openWrite(part, 0, e.getSize() > 0 ? e.getSize() : -1)) {
+                        copy(zip, out);
+                        s.fsync(out);
+                    }
+                } else if (lower.endsWith(".obb")) {
+                    // Install path is Android/obb/<package>/<file>. Installer apps may write there on Android 11+.
+                    String fileName = name.substring(name.lastIndexOf('/') + 1);
+                    File dir = new File(android.os.Environment.getExternalStorageDirectory(), "Android/obb/" + pkg);
+                    if (!dir.exists() && !dir.mkdirs())
+                        throw new IOException("Can't create " + dir + " for the game's data files");
+                    File tmp = new File(dir, fileName + ".part");
+                    try (OutputStream out = new FileOutputStream(tmp)) { copy(zip, out); }
+                    File dest = new File(dir, fileName);
+                    if (dest.exists()) dest.delete();
+                    if (!tmp.renameTo(dest)) throw new IOException("Can't save " + fileName);
+                }
+            }
+        }
+        if (apks == 0) throw new IOException("No APK inside this XAPK");
+    }
+
+    static void copy(InputStream in, OutputStream out) throws IOException {
+        byte[] buf = new byte[1 << 16]; int r;
+        while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+    }
+
+    // Wraps the download stream and shows percent progress on the button.
+    class CountingStream extends FilterInputStream {
+        final long total; final String pkg; long done; int last = -1;
+        CountingStream(InputStream in, long total, String pkg) { super(in); this.total = total; this.pkg = pkg; }
+        void count(long n) {
+            if (n <= 0 || total <= 0) return;
+            done += n;
+            int pct = (int) (done * 100 / total);
+            if (pct != last) { last = pct; final String t = pct + "%"; ui.post(() -> setProgress(pkg, t)); }
+        }
+        @Override public int read() throws IOException { int b = super.read(); if (b >= 0) count(1); return b; }
+        @Override public int read(byte[] b, int off, int len) throws IOException { int n = super.read(b, off, len); count(n); return n; }
     }
 
     // ---------- small view helpers ----------

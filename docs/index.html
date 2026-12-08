@@ -72,13 +72,13 @@
   <div class="card">
     <h2>2. App details</h2>
 
-    <label>APK file *</label>
+    <label>APK or XAPK file *</label>
     <div class="drop" id="apkDrop">
       <img id="apkIcon" alt="">
-      <div><div class="big" id="apkName">Tap to choose an APK</div>
+      <div><div class="big" id="apkName">Tap to choose an APK or XAPK</div>
            <div class="small" id="apkSize">Any size. Package name and version are read from the file automatically.</div></div>
     </div>
-    <input type="file" id="apk" accept=".apk,application/vnd.android.package-archive">
+    <input type="file" id="apk" accept=".apk,.xapk,application/vnd.android.package-archive,application/octet-stream">
 
     <label>Logo / icon (square PNG or JPG — optional, otherwise taken from the APK)</label>
     <div class="drop" id="iconDrop">
@@ -211,8 +211,8 @@ async function blob(data, isB64) {
 
 $("publish").onclick = async () => {
   const apk = $("apk").files[0];
-  if (!apk) return log("Choose an APK first.", "err");
-  if (!apk.name.toLowerCase().endsWith(".apk")) return log("That file isn't an .apk.", "err");
+  if (!apk) return log("Choose an APK or XAPK first.", "err");
+  if (!/\.x?apk$/i.test(apk.name)) return log("Pick an .apk or .xapk file.", "err");
   $("publish").disabled = true; setBar(0);
   try {
     const id = Date.now().toString(36);
