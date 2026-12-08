@@ -17,6 +17,20 @@
       "version_name": "1.23",
       "icon_url": "https://raw.githubusercontent.com/ConConC-Rah/quest-store/main/icons/baddream.png",
       "apk_url": "https://github.com/ConConC-Rah/quest-store/releases/download/baddream-v1.23/BadDream.apk"
+    },
+    {
+      "name": "XAPK Test",
+      "package": "com.conconc.queststore",
+      "developer": "",
+      "tagline": "",
+      "description": "test",
+      "device": "phone",
+      "category": "app",
+      "featured": false,
+      "version_code": 7,
+      "version_name": "1.7",
+      "apk_url": "https://github.com/ConConC-Rah/quest-store/releases/download/com-conconc-queststore-v1.7-7/QuestStore.xapk",
+      "format": "xapk"
     }
   ]
 }
