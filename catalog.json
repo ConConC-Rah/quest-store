@@ -7,6 +7,14 @@
       "version_code": 1,
       "version_name": "1.0",
       "apk_url": "https://github.com/ConConC-Rah/quest-store/releases/latest/download/QuestStore.apk"
+    },
+    {
+      "name": "Bad Dream",
+      "package": "com.anothertag.baddream",
+      "description": "Gorilla Tag-style horror game. Run from the monster, play game modes, or just chill. Multiplayer with voice chat.",
+      "version_code": 23,
+      "version_name": "1.23",
+      "apk_url": "https://github.com/ConConC-Rah/quest-store/releases/download/baddream-v1.23/BadDream.apk"
     }
   ]
 }
