@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest Store – Publish an app</title>
+<style>
+  :root { --green:#01875f; --green-l:#e1f5ec; --text:#202124; --text2:#5f6368; --line:#dadce0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--text); background:#f8f9fa; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; display:flex; align-items:center; gap:12px; }
+  header .logo { width:40px; height:40px; border-radius:10px; background:linear-gradient(135deg,#1ed98b,#0b7a4e);
+    display:grid; place-items:center; color:#fff; font-size:22px; }
+  header h1 { font-size:22px; font-weight:500; margin:0; }
+  main { max-width:860px; padding:24px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px; margin-bottom:20px; }
+  h2 { font-size:18px; font-weight:500; margin:0 0 16px; }
+  label { display:block; font-size:14px; color:var(--text2); margin:16px 0 6px; }
+  input[type=text], input[type=password], textarea, select {
+    width:100%; padding:12px 14px; font-size:16px; border:1px solid var(--line); border-radius:10px; font-family:inherit; background:#fff; }
+  textarea { min-height:110px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
+  @media (max-width:640px){ .row { grid-template-columns:1fr; } main { padding:12px; } }
+  .drop { border:2px dashed var(--line); border-radius:14px; padding:22px; display:flex; align-items:center; gap:16px; cursor:pointer; background:#fafafa; }
+  .drop:hover { border-color:var(--green); }
+  .drop img { width:72px; height:72px; border-radius:16px; object-fit:cover; background:#eceff1; }
+  .drop .big { font-size:16px; font-weight:500; }
+  .drop .small { font-size:13px; color:var(--text2); }
+  input[type=file] { display:none; }
+  .chips { display:flex; gap:10px; flex-wrap:wrap; }
+  .chip { padding:9px 18px; border:1px solid var(--line); border-radius:22px; cursor:pointer; user-select:none; background:#fff; }
+  .chip.on { background:var(--green-l); color:var(--green); border-color:var(--green-l); font-weight:500; }
+  button { background:var(--green); color:#fff; border:0; border-radius:24px; padding:14px 34px; font-size:17px; font-weight:500; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--green); border:1px solid var(--line); padding:9px 20px; font-size:14px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .bar { height:10px; background:#eceff1; border-radius:6px; overflow:hidden; margin:14px 0 8px; }
+  .bar div { height:100%; width:0; background:var(--green); transition:width .3s; }
+  #log { font-size:14px; color:var(--text2); white-space:pre-wrap; }
+  .ok { color:var(--green); font-weight:500; }
+  .err { color:#c5221f; }
+  .apps { display:flex; flex-direction:column; gap:12px; }
+  .app { display:flex; align-items:center; gap:14px; }
+  .app img { width:52px; height:52px; border-radius:12px; object-fit:cover; background:#eceff1; }
+  .app .meta { font-size:13px; color:var(--text2); }
+  .hint { font-size:13px; color:var(--text2); line-height:1.5; }
+  .shots { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .shots img { height:70px; border-radius:8px; }
+  a { color:var(--green); }
+</style>
+</head>
+<body>
+<header><div class="logo">🛍</div><h1>Quest Store · Publish an app</h1></header>
+<main>
+
+  <div class="card" id="tokenCard">
+    <h2>1. Connect GitHub</h2>
+    <p class="hint">
+      This page needs a GitHub key that lets it add files to your <b>quest-store</b> repo.
+      You only do this once per device — it's saved in this browser.<br>
+      Make one here: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">github.com → new fine-grained token</a>.
+      Under <b>Repository access</b> pick <b>Only select repositories → quest-store</b>, then under
+      <b>Permissions</b> set <b>Contents</b> and <b>Actions</b> to <b>Read and write</b>. Generate it and paste it below.
+    </p>
+    <label>GitHub key</label>
+    <input type="password" id="token" placeholder="github_pat_..." autocomplete="off">
+    <div style="margin-top:12px; display:flex; gap:10px; align-items:center">
+      <button class="ghost" id="saveToken">Save key</button>
+      <span id="tokenStatus" class="hint"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. App details</h2>
+
+    <label>APK file *</label>
+    <div class="drop" id="apkDrop">
+      <img id="apkIcon" alt="">
+      <div><div class="big" id="apkName">Tap to choose an APK</div>
+           <div class="small" id="apkSize">Any size. Package name and version are read from the file automatically.</div></div>
+    </div>
+    <input type="file" id="apk" accept=".apk,application/vnd.android.package-archive">
+
+    <label>Logo / icon (square PNG or JPG — optional, otherwise taken from the APK)</label>
+    <div class="drop" id="iconDrop">
+      <img id="iconPreview" alt="">
+      <div><div class="big">Tap to choose a logo</div><div class="small">512×512 looks best</div></div>
+    </div>
+    <input type="file" id="icon" accept="image/*">
+
+    <div class="row">
+      <div><label>App name (blank = name inside the APK)</label><input type="text" id="name"></div>
+      <div><label>Creator / developer</label><input type="text" id="developer"></div>
+    </div>
+
+    <label>Headline for the banner (short)</label>
+    <input type="text" id="tagline" placeholder="Run. Hide. Survive the monster.">
+
+    <label>Description</label>
+    <textarea id="description" placeholder="What is it? Game modes, multiplayer, voice chat..."></textarea>
+
+    <label>Works on</label>
+    <div class="chips" data-group="device">
+      <span class="chip on" data-v="vr">🥽 VR</span>
+      <span class="chip" data-v="phone">📱 Phone</span>
+      <span class="chip" data-v="both">Both</span>
+    </div>
+
+    <label>Type</label>
+    <div class="chips" data-group="category">
+      <span class="chip on" data-v="game">Game</span>
+      <span class="chip" data-v="app">App</span>
+    </div>
+
+    <label><input type="checkbox" id="featured"> Feature it in the big banner</label>
+
+    <label>Banner image (wide, optional)</label>
+    <input type="file" id="banner" accept="image/*" style="display:block">
+
+    <label>Screenshots (optional, up to 6)</label>
+    <input type="file" id="shots" accept="image/*" multiple style="display:block">
+    <div class="shots" id="shotPreview"></div>
+  </div>
+
+  <div class="card">
+    <h2>3. Publish</h2>
+    <button id="publish">Publish to Quest Store</button>
+    <div class="bar"><div id="bar"></div></div>
+    <div id="log" class="hint">Uploading big APKs takes a few minutes — keep this page open.</div>
+  </div>
+
+  <div class="card">
+    <h2>In the store now</h2>
+    <div class="apps" id="apps">Loading…</div>
+  </div>
+</main>
+
+<script>
+const OWNER = "ConConC-Rah", REPO = "quest-store";
+const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
+const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/catalog.json`;
+const CHUNK = 20 * 1024 * 1024; // APK piece size (GitHub accepts up to ~100MB per piece)
+const $ = id => document.getElementById(id);
+const state = { device: "vr", category: "game" };
+
+// ---- token ----
+const tokenInput = $("token");
+tokenInput.value = localStorage.getItem("qs_token") || "";
+function showTokenState() {
+  $("tokenStatus").textContent = tokenInput.value ? "Key saved on this device." : "No key yet.";
+}
+showTokenState();
+$("saveToken").onclick = async () => {
+  localStorage.setItem("qs_token", tokenInput.value.trim());
+  $("tokenStatus").textContent = "Checking...";
+  try { await gh("GET", ""); $("tokenStatus").innerHTML = '<span class="ok">Connected ✓</span>'; }
+  catch (e) { $("tokenStatus").innerHTML = '<span class="err">That key doesn\'t work: ' + e.message + '</span>'; }
+};
+
+async function gh(method, path, body) {
+  const t = localStorage.getItem("qs_token");
+  if (!t) throw new Error("Save your GitHub key first (step 1).");
+  const r = await fetch(API + path, {
+    method, headers: { Authorization: "Bearer " + t, Accept: "application/vnd.github+json",
+                       "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(`GitHub said ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return r.status === 204 ? null : r.json();
+}
+
+// ---- chips ----
+document.querySelectorAll(".chips").forEach(g => g.addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  g.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === c));
+  state[g.dataset.group] = c.dataset.v;
+}));
+
+// ---- file pickers ----
+$("apkDrop").onclick = () => $("apk").click();
+$("iconDrop").onclick = () => $("icon").click();
+$("apk").onchange = () => {
+  const f = $("apk").files[0]; if (!f) return;
+  $("apkName").textContent = f.name;
+  $("apkSize").textContent = (f.size / 1048576).toFixed(1) + " MB";
+  if (!$("name").value) $("name").placeholder = f.name.replace(/\.apk$/i, "");
+};
+$("icon").onchange = () => { const f = $("icon").files[0]; if (f) { $("iconPreview").src = URL.createObjectURL(f); $("apkIcon").src = $("iconPreview").src; } };
+$("shots").onchange = () => {
+  $("shotPreview").innerHTML = "";
+  [...$("shots").files].slice(0, 6).forEach(f => { const i = new Image(); i.src = URL.createObjectURL(f); $("shotPreview").append(i); });
+};
+
+// ---- publish ----
+const log = (m, cls) => { $("log").innerHTML = cls ? `<span class="${cls}">${m}</span>` : m; };
+const setBar = p => $("bar").style.width = Math.round(p * 100) + "%";
+
+function toBase64(blob) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result.slice(fr.result.indexOf(",") + 1));
+    fr.onerror = () => rej(fr.error);
+    fr.readAsDataURL(blob);
+  });
+}
+async function blob(data, isB64) {
+  const content = isB64 ? data : btoa(unescape(encodeURIComponent(data)));
+  for (let attempt = 1; ; attempt++) {
+    try { return (await gh("POST", "/git/blobs", { content, encoding: "base64" })).sha; }
+    catch (e) { if (attempt >= 3) throw e; await new Promise(r => setTimeout(r, 3000 * attempt)); }
+  }
+}
+
+$("publish").onclick = async () => {
+  const apk = $("apk").files[0];
+  if (!apk) return log("Choose an APK first.", "err");
+  if (!apk.name.toLowerCase().endsWith(".apk")) return log("That file isn't an .apk.", "err");
+  $("publish").disabled = true; setBar(0);
+  try {
+    const id = Date.now().toString(36);
+    const dir = `uploads/${id}`;
+    const tree = [];
+    const add = (path, sha) => tree.push({ path: `${dir}/${path}`, mode: "100644", type: "blob", sha });
+
+    const meta = { name: $("name").value.trim(), developer: $("developer").value.trim(),
+      tagline: $("tagline").value.trim(), description: $("description").value.trim(),
+      device: state.device, category: state.category, featured: $("featured").checked };
+    add("meta.json", await blob(JSON.stringify(meta, null, 2)));
+
+    const images = [];
+    if ($("icon").files[0]) images.push(["icon", $("icon").files[0]]);
+    if ($("banner").files[0]) images.push(["banner", $("banner").files[0]]);
+    [...$("shots").files].slice(0, 6).forEach((f, i) => images.push([`shot${i}`, f]));
+    for (const [n, f] of images) { log(`Uploading ${n}...`); add(n, await blob(await toBase64(f), true)); }
+
+    const parts = Math.ceil(apk.size / CHUNK);
+    for (let i = 0; i < parts; i++) {
+      log(`Uploading APK: part ${i + 1} of ${parts}...`);
+      const sha = await blob(await toBase64(apk.slice(i * CHUNK, (i + 1) * CHUNK)), true);
+      add(`apk.part${String(i).padStart(3, "0")}`, sha);
+      setBar((i + 1) / parts * 0.8);
+    }
+
+    log("Sending to GitHub...");
+    // Build on top of main so the "Publish app" workflow is part of the pushed commit.
+    const head = await gh("GET", "/git/ref/heads/main");
+    const base = await gh("GET", `/git/commits/${head.object.sha}`);
+    const t = await gh("POST", "/git/trees", { base_tree: base.tree.sha, tree });
+    const c = await gh("POST", "/git/commits", { message: `Upload ${meta.name || apk.name}`, tree: t.sha, parents: [head.object.sha] });
+    await gh("POST", "/git/refs", { ref: `refs/heads/upload-${id}`, sha: c.sha });
+    setBar(0.85);
+
+    log("Uploaded ✓ — GitHub is now creating the release and adding it to the store...");
+    const run = await waitForRun(`upload-${id}`);
+    setBar(1);
+    if (run.conclusion === "success") {
+      log(`Published! ✓ Press Refresh in Quest Store on your headset.`, "ok");
+      setTimeout(loadApps, 4000);
+    } else {
+      log(`GitHub couldn't publish it (${run.conclusion}). <a href="${run.html_url}" target="_blank">See what went wrong</a>`, "err");
+    }
+  } catch (e) {
+    log(e.message, "err");
+  } finally {
+    $("publish").disabled = false;
+  }
+};
+
+async function waitForRun(branch) {
+  for (let i = 0; i < 120; i++) {
+    await new Promise(r => setTimeout(r, 5000));
+    let runs;
+    try { runs = await gh("GET", `/actions/runs?branch=${encodeURIComponent(branch)}&per_page=1`); } catch { continue; }
+    const r = runs.workflow_runs[0];
+    if (!r) { log("Waiting for GitHub to start..."); continue; }
+    if (r.status === "completed") return r;
+    log(`GitHub is working on it (${r.status})... about a minute.`);
+    setBar(0.85 + Math.min(i, 24) / 24 * 0.13);
+  }
+  throw new Error("Timed out waiting for GitHub. Check the Actions tab on the repo.");
+}
+
+// ---- current apps ----
+async function loadApps() {
+  try {
+    const cat = await (await fetch(RAW + "?t=" + Date.now())).json();
+    const el = $("apps"); el.innerHTML = "";
+    if (!cat.apps.length) el.textContent = "No apps yet.";
+    for (const a of cat.apps) {
+      const d = document.createElement("div"); d.className = "app";
+      const dev = { vr: "VR", phone: "Phone", both: "VR + Phone" }[a.device || "vr"];
+      d.innerHTML = `<img src="${a.icon_url || ""}" alt=""><div><div></div><div class="meta"></div></div>`;
+      d.querySelector("div > div").textContent = a.name;
+      d.querySelector(".meta").textContent = `${dev} · ${a.category || "game"} · v${a.version_name || "?"}${a.developer ? " · " + a.developer : ""}`;
+      el.append(d);
+    }
+  } catch { $("apps").textContent = "Couldn't load the catalog."; }
+}
+loadApps();
+</script>
+</body>
+</html>

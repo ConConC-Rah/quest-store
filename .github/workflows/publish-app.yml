@@ -1,0 +1,94 @@
+name: Publish app
+# Triggered by the upload page: it pushes a branch "upload-<id>" holding
+# uploads/<id>/meta.json, the APK split into parts, and optional images.
+on:
+  push:
+    branches: ['upload-*']
+permissions:
+  contents: write
+concurrency: { group: publish-app, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.ref_name }}', path: up }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: main, fetch-depth: 0 }
+      - name: Rebuild APK and read it
+        id: info
+        run: |
+          set -e
+          ID="${BRANCH#upload-}"
+          U="up/uploads/$ID"
+          cat $(ls "$U"/apk.part* | sort) > app.apk
+          AAPT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt2
+          "$AAPT" dump badging app.apk > badging.txt
+          PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" badging.txt)
+          VC=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" badging.txt | head -1)
+          VN=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" badging.txt | head -1)
+          LABEL=$(sed -n "s/^application-label:'\(.*\)'/\1/p" badging.txt | head -1)
+          [ -n "$PKG" ] || { echo "Not a valid APK"; exit 1; }
+          SLUG=$(echo "$PKG" | tr '.' '-')
+          TAG="$SLUG-v$VN-$VC"
+          FILE="$(echo "${LABEL:-$SLUG}" | tr -cd '[:alnum:]').apk"
+          [ "$FILE" = ".apk" ] && FILE="$SLUG.apk"
+          mv app.apk "$FILE"
+          mkdir -p "staged/icons"
+          # icon: uploaded one, else the biggest PNG icon inside the APK
+          ICON=""
+          if [ -f "$U/icon" ]; then cp "$U/icon" "staged/icons/$SLUG.png"; ICON="icons/$SLUG.png";
+          else
+            P=$(grep -o "application-icon-[0-9]*:'[^']*'" badging.txt | sort -t- -k3 -n | tail -1 | sed "s/.*:'\(.*\)'/\1/")
+            if [ -n "$P" ] && [ "${P##*.}" = "png" ]; then unzip -p "$FILE" "$P" > "staged/icons/$SLUG.png" && ICON="icons/$SLUG.png"; fi
+          fi
+          BANNER=""
+          if [ -f "$U/banner" ]; then cp "$U/banner" "staged/icons/$SLUG-banner.png"; BANNER="icons/$SLUG-banner.png"; fi
+          SHOTS="[]"
+          for s in $(ls "$U"/shot* 2>/dev/null | sort); do
+            n=$(basename "$s"); cp "$s" "staged/icons/$SLUG-$n.png"
+            SHOTS=$(echo "$SHOTS" | jq --arg u "https://raw.githubusercontent.com/${{ github.repository }}/main/icons/$SLUG-$n.png" '. + [$u]')
+          done
+          echo "pkg=$PKG" >> $GITHUB_OUTPUT; echo "tag=$TAG" >> $GITHUB_OUTPUT; echo "file=$FILE" >> $GITHUB_OUTPUT
+          echo "vn=$VN" >> $GITHUB_OUTPUT
+          RAW="https://raw.githubusercontent.com/${{ github.repository }}/main"
+          jq -n --slurpfile m "$U/meta.json" --arg pkg "$PKG" --argjson vc "$VC" --arg vn "$VN" --arg label "$LABEL" \
+            --arg icon "${ICON:+$RAW/$ICON}" --arg banner "${BANNER:+$RAW/$BANNER}" --argjson shots "$SHOTS" \
+            --arg apk "https://github.com/${{ github.repository }}/releases/download/$TAG/$FILE" '
+            $m[0] as $m |
+            { name: (if ($m.name // "") == "" then $label else $m.name end),
+              package: $pkg, developer: ($m.developer // ""), tagline: ($m.tagline // ""),
+              description: ($m.description // ""), device: ($m.device // "vr"), category: ($m.category // "game"),
+              featured: ($m.featured // false), version_code: $vc, version_name: $vn,
+              apk_url: $apk }
+            + (if $icon != "" then {icon_url: $icon} else {} end)
+            + (if $banner != "" then {banner_url: $banner} else {} end)
+            + (if ($shots|length) > 0 then {screenshots: $shots} else {} end)' > entry.json
+          cat entry.json
+      - name: Create release
+        run: |
+          gh release create "${{ steps.info.outputs.tag }}" "${{ steps.info.outputs.file }}" \
+            --repo "${{ github.repository }}" --title "$(jq -r .name entry.json) ${{ steps.info.outputs.vn }}" \
+            --notes "$(jq -r .description entry.json)" --latest=false \
+          || gh release upload "${{ steps.info.outputs.tag }}" "${{ steps.info.outputs.file }}" --clobber --repo "${{ github.repository }}"
+      - name: Add to catalog
+        working-directory: main
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          for try in 1 2 3; do
+            mkdir -p icons && cp -r ../staged/icons/. icons/
+            # keep old icon/banner/screens if this upload did not include new ones
+            jq --indent 2 --slurpfile e ../entry.json '
+              ($e[0]) as $n |
+              (.apps | map(select(.package == $n.package)) | first) as $old |
+              .apps = ([.apps[] | select(.package != $n.package)] + [ ($old // {}) + $n ])' catalog.json > c.tmp && mv c.tmp catalog.json
+            git add -A && git commit -qm "Publish $(jq -r .name ../entry.json) ${{ steps.info.outputs.vn }} [skip ci]" || true
+            git push origin HEAD:main && break
+            git fetch origin main && git reset --hard origin/main
+          done
+      - name: Clean up upload branch
+        if: always()
+        run: git -C main push origin --delete "$BRANCH" || true

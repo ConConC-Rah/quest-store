@@ -2,7 +2,7 @@ name: Build APK
 on:
   push:
     branches: [main]
-    paths-ignore: ['catalog.json', 'README.md', 'icons/**']
+    paths-ignore: ['catalog.json', 'README.md', 'icons/**', 'docs/**', '.github/workflows/publish-app.yml']
   workflow_dispatch:
 permissions:
   contents: write
