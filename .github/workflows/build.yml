@@ -2,7 +2,7 @@ name: Build APK
 on:
   push:
     branches: [main]
-    paths-ignore: ['catalog.json', 'README.md', 'apps/**']
+    paths-ignore: ['catalog.json', 'README.md', 'icons/**']
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,14 +15,6 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - name: Create signing key if missing
-        run: |
-          if [ ! -f store.keystore ]; then
-            keytool -genkeypair -v -keystore store.keystore -alias store -keyalg RSA -keysize 2048 \
-              -validity 10000 -storepass queststore -keypass queststore -dname "CN=Quest Store"
-            git config user.name "github-actions"; git config user.email "actions@github.com"
-            git add store.keystore && git commit -m "Add signing key [skip ci]" && git push
-          fi
       - run: gradle :app:assembleRelease
       - run: cp app/build/outputs/apk/release/app-release.apk QuestStore.apk
       - uses: softprops/action-gh-release@v2
@@ -31,3 +23,9 @@ jobs:
           name: Quest Store build ${{ github.run_number }}
           files: QuestStore.apk
           make_latest: true
+      - name: Tell installed stores to update themselves
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git pull --rebase origin main
+          jq --indent 2 '.store.version_code = ${{ github.run_number }}' catalog.json > c.tmp && mv c.tmp catalog.json
+          git commit -am "Store version ${{ github.run_number }} [skip ci]" && git push origin HEAD:main

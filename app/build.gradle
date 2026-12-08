@@ -6,8 +6,8 @@ android {
         applicationId 'com.conconc.queststore'
         minSdk 29
         targetSdk 32
-        versionCode 1
-        versionName '1.0'
+        versionCode(Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1"))
+        versionName("1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0"))
     }
     signingConfigs {
         queststore {
