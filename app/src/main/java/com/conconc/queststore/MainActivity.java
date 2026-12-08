@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     final Map<String, String> progress = new HashMap<>(); // package -> "42%" while downloading
 
     JSONArray apps = new JSONArray();
-    String device = "vr";       // vr | phone
+    String device = isQuest() ? "vr" : "phone"; // vr | phone
     String category = "game";   // game | app
     JSONObject detail = null;   // app being viewed, or null for home
     boolean selfUpdateStarted = false;
@@ -123,7 +123,8 @@ public class MainActivity extends Activity {
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.START | Gravity.TOP);
-        content.setPadding(dp(40), dp(16), dp(40), dp(40));
+        int pad = narrow() ? 16 : 40;
+        content.setPadding(dp(pad), dp(16), dp(pad), dp(40));
         sv.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.START | Gravity.TOP));
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1, Gravity.START | Gravity.TOP));
         if (detail == null) renderHome(); else renderDetail(detail);
@@ -138,13 +139,16 @@ public class MainActivity extends Activity {
         TextView brand = text("Quest Store", 24, TEXT, false);
         brand.setPadding(dp(10), 0, dp(36), 0);
         top.addView(brand);
-        top.addView(tab("Games", "game"));
-        top.addView(tab("Apps", "app"));
+        LinearLayout tabs = row();
+        tabs.addView(tab("Games", "game"));
+        tabs.addView(tab("Apps", "app"));
+        if (!narrow()) top.addView(tabs);
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        TextView refresh = pill("↻  Refresh", false);
+        TextView refresh = pill(narrow() ? "↻" : "↻  Refresh", false);
         refresh.setOnClickListener(v -> { status.setText("Refreshing..."); load(); });
         top.addView(refresh);
         content.addView(top);
+        if (narrow()) { tabs.setPadding(0, dp(8), 0, 0); content.addView(tabs); }
 
         // Device chips
         LinearLayout chips = row();
@@ -195,7 +199,7 @@ public class MainActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.setBackground(round(Color.rgb(16, 18, 22), 24));
         clip(box, 24);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(300));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(narrow() ? 330 : 300));
         lp.setMargins(0, dp(8), 0, dp(8));
         box.setLayoutParams(lp);
 
@@ -210,12 +214,12 @@ public class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.BOTTOM | Gravity.START);
         col.setPadding(dp(32), dp(28), dp(32), dp(28));
-        TextView title = text(a.optString("tagline", a.optString("name")), 34, Color.WHITE, true);
+        TextView title = text(a.optString("tagline", a.optString("name")), narrow() ? 24 : 34, Color.WHITE, true);
         col.addView(title);
         TextView sub = text(a.optString("description"), 16, Color.rgb(220, 220, 220), false);
         sub.setMaxLines(2); sub.setEllipsize(TextUtils.TruncateAt.END);
         sub.setPadding(0, dp(6), 0, dp(18));
-        col.addView(sub, new LinearLayout.LayoutParams(dp(620), -2));
+        col.addView(sub, new LinearLayout.LayoutParams(narrow() ? -1 : dp(620), -2));
 
         LinearLayout r = row();
         ImageView ic = icon(a, 64, 14);
@@ -226,8 +230,8 @@ public class MainActivity extends Activity {
         names.addView(text(a.optString("name"), 18, Color.WHITE, false));
         names.addView(text(deviceLabel(a) + (a.optString("version_name").isEmpty() ? "" : "  •  v" + a.optString("version_name")), 13, Color.rgb(200, 200, 200), false));
         r.addView(names);
-        r.addView(actionButton(a, true));
-        col.addView(r);
+        if (narrow()) { col.addView(r); View ab = actionButton(a, false); LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2); bl.topMargin = dp(14); col.addView(ab, bl); }
+        else { r.addView(actionButton(a, true)); col.addView(r); }
         box.addView(col, new FrameLayout.LayoutParams(-1, -1));
         box.setOnClickListener(v -> open(a));
         return box;
@@ -237,11 +241,12 @@ public class MainActivity extends Activity {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(0, 0, dp(22), 0);
-        t.addView(icon(a, 150, 30));
+        int ts = narrow() ? 104 : 150;
+        t.addView(icon(a, ts, narrow() ? 22 : 30));
         TextView n = text(a.optString("name"), 16, TEXT, false);
         n.setPadding(0, dp(10), 0, 0);
         n.setMaxLines(1); n.setEllipsize(TextUtils.TruncateAt.END);
-        t.addView(n, new LinearLayout.LayoutParams(dp(150), -2));
+        t.addView(n, new LinearLayout.LayoutParams(dp(ts), -2));
         t.addView(text(stateLabel(a), 13, TEXT2, false));
         t.setOnClickListener(v -> open(a));
         return t;
@@ -272,11 +277,12 @@ public class MainActivity extends Activity {
         content.addView(back);
 
         LinearLayout head = row();
-        head.setGravity(Gravity.TOP);
-        head.addView(icon(a, 140, 30));
+        head.setGravity(Gravity.TOP | Gravity.START);
+        if (narrow()) head.setOrientation(LinearLayout.VERTICAL);
+        head.addView(icon(a, narrow() ? 96 : 140, 24));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(28), 0, 0, 0);
+        col.setPadding(narrow() ? 0 : dp(28), narrow() ? dp(16) : 0, 0, 0);
         col.addView(text(a.optString("name"), 34, TEXT, false));
         if (!a.optString("developer").isEmpty()) col.addView(text(a.optString("developer"), 16, GREEN, true));
         String meta = deviceLabel(a) + (a.optString("version_name").isEmpty() ? "" : "  •  Version " + a.optString("version_name"));
@@ -504,6 +510,13 @@ public class MainActivity extends Activity {
     }
 
     void open(JSONObject a) { detail = a; render(); }
+
+    boolean narrow() { return getResources().getConfiguration().screenWidthDp < 700; }
+
+    static boolean isQuest() {
+        String m = (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).toLowerCase();
+        return m.contains("oculus") || m.contains("meta") || m.contains("quest");
+    }
 
     int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
