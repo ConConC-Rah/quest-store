@@ -152,7 +152,13 @@ showTokenState();
 $("saveToken").onclick = async () => {
   localStorage.setItem("qs_token", tokenInput.value.trim());
   $("tokenStatus").textContent = "Checking...";
-  try { await gh("GET", ""); $("tokenStatus").innerHTML = '<span class="ok">Connected ✓</span>'; }
+  try {
+    const repo = await gh("GET", "");
+    if (repo.permissions && repo.permissions.push)
+      $("tokenStatus").innerHTML = '<span class="ok">Connected ✓ (can publish)</span>';
+    else
+      $("tokenStatus").innerHTML = '<span class="err">Key works but can\'t write. Edit the key on GitHub: pick the quest-store repo and set Contents to "Read and write".</span>';
+  }
   catch (e) { $("tokenStatus").innerHTML = '<span class="err">That key doesn\'t work: ' + e.message + '</span>'; }
 };
 
