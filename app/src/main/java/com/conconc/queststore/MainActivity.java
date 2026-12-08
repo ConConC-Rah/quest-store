@@ -122,9 +122,10 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.START | Gravity.TOP);
         content.setPadding(dp(40), dp(16), dp(40), dp(40));
-        sv.addView(content);
-        root.addView(sv);
+        sv.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.START | Gravity.TOP));
+        root.addView(sv, new FrameLayout.LayoutParams(-1, -1, Gravity.START | Gravity.TOP));
         if (detail == null) renderHome(); else renderDetail(detail);
     }
 
@@ -207,7 +208,7 @@ public class MainActivity extends Activity {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.BOTTOM);
+        col.setGravity(Gravity.BOTTOM | Gravity.START);
         col.setPadding(dp(32), dp(28), dp(32), dp(28));
         TextView title = text(a.optString("tagline", a.optString("name")), 34, Color.WHITE, true);
         col.addView(title);
@@ -474,13 +475,15 @@ public class MainActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
         t.setTypeface(Typeface.create("sans-serif" + (bold ? "-medium" : ""), Typeface.NORMAL));
+        t.setGravity(Gravity.START);
+        t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         return t;
     }
 
     LinearLayout row() {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         return r;
     }
 
