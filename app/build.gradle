@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.conconc.queststore'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.conconc.queststore'
+        minSdk 29
+        targetSdk 32
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        store {
+            storeFile file('../store.keystore')
+            storePassword 'queststore'
+            keyAlias 'store'
+            keyPassword 'queststore'
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.store }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

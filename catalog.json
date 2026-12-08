@@ -1,0 +1,12 @@
+{
+  "apps": [
+    {
+      "name": "Quest Store",
+      "package": "com.conconc.queststore",
+      "description": "This store itself. Shows Update when a newer build is published.",
+      "version_code": 1,
+      "version_name": "1.0",
+      "apk_url": "https://github.com/ConConC-Rah/quest-store/releases/latest/download/QuestStore.apk"
+    }
+  ]
+}
