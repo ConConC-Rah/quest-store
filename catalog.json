@@ -35,6 +35,24 @@
       "screenshots": [
         "https://raw.githubusercontent.com/ConConC-Rah/quest-store/main/icons/com-anthropic-claude-shot0.png"
       ]
+    },
+    {
+      "name": "Meta Horizon",
+      "package": "com.oculus.twilight",
+      "developer": "Oculus VR",
+      "tagline": "",
+      "description": "Discover Meta Horizon - where play, connection, and creativity come together.\n\nJump into hundreds of free multiplayer games.\nAdventure, action, strategy, puzzle - there’s something for everyone. Play solo or team up with friends, anytime, anywhere.\n\nPlay and Connect\nMeet new friends or invite your crew. Join live games, chat, and share moments as you play together. Complete quests, unlock rewards, and climb leaderboards.\n\nShow Your Style\nPersonalize your avatar with fresh outfits, hairstyles, and emotes. Make your look as bold or chill as you want.\n\nShare Your Moments\nSnap photos and videos, including spatial media, and share them with friends. Relive your best plays and funniest fails.\n\nReady to jump in? Download Meta Horizon and start exploring, playing, and connecting today.",
+      "device": "vr",
+      "category": "app",
+      "featured": false,
+      "version_code": 1131177717,
+      "version_name": "401.0.0.18.216",
+      "apk_url": "https://github.com/ConConC-Rah/quest-store/releases/download/com-oculus-twilight-v401.0.0.18.216-1131177717/MetaHorizon.apk",
+      "format": "apk",
+      "icon_url": "https://raw.githubusercontent.com/ConConC-Rah/quest-store/main/icons/com-oculus-twilight.png",
+      "screenshots": [
+        "https://raw.githubusercontent.com/ConConC-Rah/quest-store/main/icons/com-oculus-twilight-shot0.png"
+      ]
     }
   ]
 }
